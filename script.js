@@ -1,107 +1,87 @@
-const root = document.documentElement;
-const cursorLayer = document.querySelector(".cursor-light");
+﻿const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-function updateScrollProgress() {
-  const scrollable = document.documentElement.scrollHeight - window.innerHeight;
-  const progress = scrollable > 0 ? (window.scrollY / scrollable) * 100 : 0;
-  root.style.setProperty("--scroll-progress", `${Math.min(progress, 100)}%`);
-}
+function setupReveal() {
+  const targets = document.querySelectorAll('.reveal');
 
-window.addEventListener("pointermove", (event) => {
-  if (!cursorLayer) return;
-  root.style.setProperty("--cursor-x", `${event.clientX}px`);
-  root.style.setProperty("--cursor-y", `${event.clientY}px`);
-});
-
-window.addEventListener("scroll", updateScrollProgress, { passive: true });
-window.addEventListener("resize", updateScrollProgress);
-updateScrollProgress();
-
-function createNetwork(canvas, options = {}) {
-  if (!canvas) return;
-
-  const context = canvas.getContext("2d");
-  const config = {
-    count: options.count ?? 34,
-    lineColor: options.lineColor ?? "rgba(27, 127, 122, 0.22)",
-    nodeColor: options.nodeColor ?? "rgba(215, 101, 77, 0.58)",
-    speed: options.speed ?? 0.18,
-  };
-  let points = [];
-  let width = 0;
-  let height = 0;
-  let frame = 0;
-
-  function resize() {
-    const rect = canvas.getBoundingClientRect();
-    const scale = Math.min(window.devicePixelRatio || 1, 2);
-    width = rect.width;
-    height = rect.height;
-    canvas.width = width * scale;
-    canvas.height = height * scale;
-    context.setTransform(scale, 0, 0, scale, 0, 0);
-    points = Array.from({ length: config.count }, (_, index) => ({
-      x: (width / config.count) * index + Math.random() * 48,
-      y: Math.random() * height,
-      radius: 1.4 + Math.random() * 2.6,
-      phase: Math.random() * Math.PI * 2,
-      drift: 0.4 + Math.random() * 0.8,
-    }));
+  if (reduceMotion) {
+    targets.forEach((target) => target.classList.add('in'));
+    return;
   }
 
-  function draw() {
-    context.clearRect(0, 0, width, height);
-    frame += config.speed;
-
-    points.forEach((point, index) => {
-      point.x += Math.sin(frame * 0.01 + point.phase) * point.drift;
-      point.y += Math.cos(frame * 0.012 + point.phase) * point.drift;
-
-      if (point.x > width + 30) point.x = -30;
-      if (point.x < -30) point.x = width + 30;
-      if (point.y > height + 30) point.y = -30;
-      if (point.y < -30) point.y = height + 30;
-
-      for (let next = index + 1; next < points.length; next += 1) {
-        const other = points[next];
-        const distance = Math.hypot(point.x - other.x, point.y - other.y);
-
-        if (distance < 150) {
-          context.globalAlpha = 1 - distance / 150;
-          context.strokeStyle = config.lineColor;
-          context.lineWidth = 1;
-          context.beginPath();
-          context.moveTo(point.x, point.y);
-          context.lineTo(other.x, other.y);
-          context.stroke();
+  const observer = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('in');
+          observer.unobserve(entry.target);
         }
-      }
-    });
+      });
+    },
+    { threshold: 0.14, rootMargin: '0px 0px -8% 0px' },
+  );
 
-    context.globalAlpha = 1;
-    points.forEach((point) => {
-      context.fillStyle = config.nodeColor;
-      context.beginPath();
-      context.arc(point.x, point.y, point.radius, 0, Math.PI * 2);
-      context.fill();
-    });
-
-    requestAnimationFrame(draw);
-  }
-
-  resize();
-  draw();
-  window.addEventListener("resize", resize);
+  targets.forEach((target, index) => {
+    target.style.animationDelay = `${Math.min(index % 5, 4) * 70}ms`;
+    observer.observe(target);
+  });
 }
 
-createNetwork(document.querySelector(".system-map"), {
-  count: 46,
-  speed: 0.24,
-});
+function setupTilt() {
+  if (reduceMotion) return;
 
-createNetwork(document.querySelector(".contact-map"), {
-  count: 28,
-  lineColor: "rgba(251, 248, 241, 0.16)",
-  nodeColor: "rgba(142, 224, 215, 0.58)",
-  speed: 0.16,
-});
+  document.querySelectorAll('.tilt-card').forEach((card) => {
+    card.addEventListener('pointermove', (event) => {
+      const rect = card.getBoundingClientRect();
+      const x = (event.clientX - rect.left) / rect.width - 0.5;
+      const y = (event.clientY - rect.top) / rect.height - 0.5;
+      card.style.setProperty('--tilt-x', `${x * 5}deg`);
+      card.style.setProperty('--tilt-y', `${y * -5}deg`);
+    });
+
+    card.addEventListener('pointerleave', () => {
+      card.style.setProperty('--tilt-x', '0deg');
+      card.style.setProperty('--tilt-y', '0deg');
+    });
+  });
+}
+
+function setupMagneticButtons() {
+  if (reduceMotion) return;
+
+  document.querySelectorAll('.magnetic').forEach((button) => {
+    button.addEventListener('pointermove', (event) => {
+      const rect = button.getBoundingClientRect();
+      const x = event.clientX - rect.left - rect.width / 2;
+      const y = event.clientY - rect.top - rect.height / 2;
+      button.style.setProperty('--magnet-x', `${x * 0.12}px`);
+      button.style.setProperty('--magnet-y', `${y * 0.18}px`);
+    });
+
+    button.addEventListener('pointerleave', () => {
+      button.style.setProperty('--magnet-x', '0px');
+      button.style.setProperty('--magnet-y', '0px');
+    });
+  });
+}
+
+setupReveal();
+setupTilt();
+setupMagneticButtons();
+
+if (!reduceMotion) {
+  const hero = document.querySelector('.hero');
+
+  hero?.addEventListener('pointermove', (event) => {
+    const rect = hero.getBoundingClientRect();
+    const x = (event.clientX - rect.left) / rect.width - 0.5;
+    const y = (event.clientY - rect.top) / rect.height - 0.5;
+
+    document.documentElement.style.setProperty('--hero-x', `${x * 24}px`);
+    document.documentElement.style.setProperty('--hero-y', `${y * 24}px`);
+  });
+
+  hero?.addEventListener('pointerleave', () => {
+    document.documentElement.style.setProperty('--hero-x', '0px');
+    document.documentElement.style.setProperty('--hero-y', '0px');
+  });
+}
